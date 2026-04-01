@@ -1,0 +1,7 @@
+interface:
+  display_name: "Stitch UI Bridge"
+  short_description: "Send UI prompts to a local Stitch browser bridge and get code back."
+  default_prompt: "Use $stitch-ui-bridge to turn a frontend UI request into Stitch-generated code through the local bridge."
+
+policy:
+  allow_implicit_invocation: true

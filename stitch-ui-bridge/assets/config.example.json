@@ -1,0 +1,13 @@
+{
+  "cdp_url": "http://127.0.0.1:9222",
+  "stitch_url": "https://stitch.withgoogle.com/",
+  "chrome_executable": "",
+  "chrome_profile_dir": "",
+  "default_timeout_seconds": 90,
+  "prompt_prefix": "Return code only. Do not add commentary.",
+  "selector_overrides": {
+    "prompt_input": [],
+    "submit_button": [],
+    "code_output": []
+  }
+}
