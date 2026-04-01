@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import importlib.util
 
 
 def test_public_skill_files_exist_and_example_config_is_privacy_safe():
@@ -19,3 +20,8 @@ def test_public_skill_files_exist_and_example_config_is_privacy_safe():
     assert example["chrome_profile_dir"] == ""
     assert "C:\\\\Users\\\\" not in config_text
     assert "cookie" not in config_text.lower()
+
+    install_guide_text = (skill_dir / "assets" / "install-guide.txt").read_text(encoding="utf-8")
+    assert "E:\\Open_skill" not in install_guide_text
+
+    assert importlib.util.find_spec("stitch_ui_bridge.cli") is not None

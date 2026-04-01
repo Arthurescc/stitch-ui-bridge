@@ -1,5 +1,6 @@
-1. Install the package in editable mode: python -m pip install -e E:\Open_skill[dev]
+1. Install the package in editable mode from the repository root: python -m pip install -e .[dev]
 2. Run: stitch-ui setup --dry-run
+   Note: the CLI scaffold is present now; full command handling is added in later tasks.
 3. If CDP is unavailable, start Chrome with remote debugging enabled.
 4. Open Stitch in that browser session and sign in.
 5. Run: stitch-ui doctor --json
