@@ -17,5 +17,5 @@ def test_public_skill_files_exist_and_example_config_is_privacy_safe():
 
     assert example["cdp_url"] == "http://127.0.0.1:9222"
     assert example["chrome_profile_dir"] == ""
-    assert "C:\\Users\\" not in config_text
+    assert "C:\\\\Users\\\\" not in config_text
     assert "cookie" not in config_text.lower()
