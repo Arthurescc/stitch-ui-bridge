@@ -1,4 +1,4 @@
-1. Install the package in editable mode: python -m pip install -e E:\Open_skill\.worktrees\stitch-ui-bridge[dev]
+1. Install the package in editable mode: python -m pip install -e E:\Open_skill[dev]
 2. Run: stitch-ui setup --dry-run
 3. If CDP is unavailable, start Chrome with remote debugging enabled.
 4. Open Stitch in that browser session and sign in.
