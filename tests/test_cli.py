@@ -3,6 +3,16 @@ import json
 from stitch_ui_bridge.cli import main
 
 
+class FakeDriver:
+    def generate(self, *, prompt_final, config, timeout_seconds):
+        return {
+            "code": "<section>live output</section>",
+            "code_format": "stitch-export",
+            "preview_text": "live output",
+            "browser": "chrome-existing-session",
+        }
+
+
 def test_generate_dry_run_prints_contract_json(capsys, tmp_path):
     exit_code = main(
         [
@@ -28,7 +38,44 @@ def test_generate_dry_run_prints_contract_json(capsys, tmp_path):
     assert payload["meta"]["mode"] == "dry-run"
 
 
-def test_generate_without_dry_run_returns_failure(capsys, tmp_path):
+def test_generate_live_mode_uses_driver_result(tmp_path, capsys):
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        json.dumps(
+            {
+                "cdp_url": "http://127.0.0.1:9222",
+                "stitch_url": "https://stitch.withgoogle.com/",
+                "chrome_executable": "",
+                "chrome_profile_dir": "",
+                "default_timeout_seconds": 90,
+                "prompt_prefix": "Return code only. Do not add commentary.",
+                "selector_overrides": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    exit_code = main(
+        [
+            "generate",
+            "--prompt",
+            "Create a settings screen",
+            "--json",
+            "--config-path",
+            str(config_file),
+        ],
+        driver_factory=lambda: FakeDriver(),
+    )
+
+    payload = json.loads(capsys.readouterr().out)
+
+    assert exit_code == 0
+    assert payload["ok"] is True
+    assert payload["artifacts"]["code"] == "<section>live output</section>"
+    assert payload["meta"]["mode"] == "browser-automation"
+
+
+def test_generate_without_dry_run_returns_invalid_config_failure(capsys, tmp_path):
     exit_code = main(
         [
             "generate",
@@ -48,8 +95,8 @@ def test_generate_without_dry_run_returns_failure(capsys, tmp_path):
 
     assert exit_code != 0
     assert payload["ok"] is False
-    assert payload["error"]["category"] == "not-implemented"
-    assert payload["meta"]["mode"] == "pending-live"
+    assert payload["error"]["category"] == "invalid-config"
+    assert payload["meta"]["mode"] == "browser-automation"
 
 
 def test_doctor_reports_missing_config_as_structured_json(capsys, tmp_path):

@@ -5,6 +5,23 @@ from urllib.error import URLError
 from urllib.request import urlopen
 
 
+DEFAULT_SELECTORS = {
+    "prompt_input": [
+        "textarea",
+        "[contenteditable='true']",
+    ],
+    "submit_button": [
+        "button[type='submit']",
+        "button:has-text('Generate')",
+    ],
+    "code_output": [
+        "[data-testid='generated-code']",
+        "pre code",
+        "pre",
+    ],
+}
+
+
 def _unavailable_probe() -> dict[str, object]:
     return {
         "available": False,
@@ -32,3 +49,46 @@ def probe_cdp_endpoint(cdp_url: str) -> dict[str, object]:
         }
     except (URLError, TimeoutError, ValueError, OSError):
         return _unavailable_probe()
+
+
+def first_matching_text(page, selectors: list[str]) -> str:
+    for selector in selectors:
+        text = page.text_for(selector).strip()
+        if text:
+            return text
+    return ""
+
+
+class PlaywrightStitchDriver:
+    def generate(self, *, prompt_final, config, timeout_seconds):
+        from playwright.sync_api import sync_playwright
+
+        selectors = {
+            key: list(value) for key, value in DEFAULT_SELECTORS.items()
+        }
+        selectors.update(config.selector_overrides)
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.connect_over_cdp(config.cdp_url)
+            context = browser.contexts[0]
+            page = context.pages[0] if context.pages else context.new_page()
+            page.goto(config.stitch_url, wait_until="networkidle")
+
+            prompt_input = page.locator(selectors["prompt_input"][0]).first
+            prompt_input.fill(prompt_final)
+            page.locator(selectors["submit_button"][0]).first.click()
+            page.wait_for_timeout(min(timeout_seconds, 90) * 1000)
+
+            for selector in selectors["code_output"]:
+                locator = page.locator(selector).first
+                if locator.count():
+                    text = locator.inner_text().strip()
+                    if text:
+                        return {
+                            "code": text,
+                            "code_format": "stitch-export",
+                            "preview_text": text[:120],
+                            "browser": "chrome-existing-session",
+                        }
+
+        raise RuntimeError("Unable to extract generated code from Stitch")

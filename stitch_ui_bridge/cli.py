@@ -7,7 +7,7 @@ from time import perf_counter
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from stitch_ui_bridge.browser import probe_cdp_endpoint
+from stitch_ui_bridge.browser import PlaywrightStitchDriver, probe_cdp_endpoint
 from stitch_ui_bridge.config import (
     default_local_config_path,
     load_local_config,
@@ -16,9 +16,6 @@ from stitch_ui_bridge.config import (
 from stitch_ui_bridge.models import BridgeResult, new_task_id
 from stitch_ui_bridge.models import BridgeConfig
 from stitch_ui_bridge.prompting import PROMPT_PREFIX, build_prompt
-
-
-NOT_IMPLEMENTED_CATEGORY = "not-implemented"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,6 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--json", action="store_true")
     generate.add_argument("--dry-run", action="store_true")
     generate.add_argument("--config-path", type=Path)
+    generate.add_argument("--timeout", type=int, default=90)
 
     setup = subparsers.add_parser("setup")
     setup.add_argument("--dry-run", action="store_true")
@@ -48,7 +46,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def cmd_generate(args: argparse.Namespace) -> int:
+def cmd_generate(
+    args: argparse.Namespace,
+    driver_factory=None,
+) -> int:
     started = perf_counter()
     prompt_final = build_prompt(
         goal=args.prompt,
@@ -58,17 +59,54 @@ def cmd_generate(args: argparse.Namespace) -> int:
     )
     total_ms = int((perf_counter() - started) * 1000)
     if not args.dry_run:
-        failure = BridgeResult.failure(
+        config_path = args.config_path or default_local_config_path()
+        try:
+            config = load_local_config(config_path)
+        except (ValueError, OSError) as exc:
+            failure = BridgeResult.failure(
+                task_id=new_task_id(),
+                prompt_final=prompt_final,
+                category="invalid-config",
+                message=str(exc),
+                mode="browser-automation",
+                browser="none",
+                total_ms=total_ms,
+            )
+            print(failure.to_json())
+            return 1
+
+        driver = driver_factory() if driver_factory else PlaywrightStitchDriver()
+        try:
+            artifacts = driver.generate(
+                prompt_final=prompt_final,
+                config=config,
+                timeout_seconds=args.timeout,
+            )
+        except Exception as exc:  # pragma: no cover - defensive contract guard
+            failure = BridgeResult.failure(
+                task_id=new_task_id(),
+                prompt_final=prompt_final,
+                category="browser-automation-failed",
+                message=str(exc),
+                mode="browser-automation",
+                browser="none",
+                total_ms=total_ms,
+            )
+            print(failure.to_json())
+            return 1
+
+        result = BridgeResult.success(
             task_id=new_task_id(),
             prompt_final=prompt_final,
-            category=NOT_IMPLEMENTED_CATEGORY,
-            message="Live generation (without --dry-run) is not implemented until Task 5.",
-            mode="pending-live",
-            browser="none",
+            code=artifacts["code"],
+            code_format=artifacts["code_format"],
+            preview_text=artifacts["preview_text"],
+            mode="browser-automation",
+            browser=artifacts["browser"],
             total_ms=total_ms,
         )
-        print(failure.to_json())
-        return 1
+        print(result.to_json())
+        return 0
 
     result = BridgeResult.success(
         task_id=new_task_id(),
@@ -121,8 +159,6 @@ def cmd_setup(args: argparse.Namespace) -> int:
         )
     )
     return 0
-
-
 
 def probe_stitch_url(stitch_url: str) -> bool:
     try:
@@ -194,10 +230,10 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 1
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, driver_factory=None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "generate":
-        return cmd_generate(args)
+        return cmd_generate(args, driver_factory=driver_factory)
     if args.command == "setup":
         return cmd_setup(args)
     if args.command == "doctor":

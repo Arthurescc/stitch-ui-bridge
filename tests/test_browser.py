@@ -1,4 +1,25 @@
-from stitch_ui_bridge.browser import probe_cdp_endpoint
+from stitch_ui_bridge.browser import first_matching_text, probe_cdp_endpoint
+
+
+class FakePage:
+    def __init__(self, values):
+        self.values = values
+
+    def text_for(self, selector):
+        return self.values.get(selector, "")
+
+
+def test_first_matching_text_uses_fallback_selector_order():
+    page = FakePage(
+        {
+            "[data-testid='primary']": "",
+            "pre code": "export default function View() {}",
+        }
+    )
+
+    text = first_matching_text(page, ["[data-testid='primary']", "pre code"])
+
+    assert text == "export default function View() {}"
 
 
 def test_probe_cdp_endpoint_returns_false_for_unreachable_port():
