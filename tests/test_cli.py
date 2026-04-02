@@ -52,49 +52,26 @@ def test_generate_without_dry_run_returns_failure(capsys, tmp_path):
     assert payload["meta"]["mode"] == "pending-live"
 
 
-def test_setup_returns_structured_failure(capsys):
-    exit_code = main(["setup", "--dry-run"])
-
+def test_doctor_reports_missing_config_as_structured_json(capsys, tmp_path):
+    exit_code = main(["doctor", "--json", "--config-path", str(tmp_path / "missing.json")])
     payload = json.loads(capsys.readouterr().out)
 
-    assert exit_code != 0
+    assert exit_code == 1
     assert payload["ok"] is False
-    assert payload["error"]["category"] == "not-implemented"
-    assert payload["task_id"]
-    assert payload["artifacts"]["code_format"] == ""
-    assert payload["meta"]["mode"] == "setup"
-    assert payload["timing"]["total_ms"] == 0
+    assert payload["checks"]["config_exists"] is False
 
 
-def test_doctor_returns_structured_failure(capsys):
-    exit_code = main(["doctor", "--json"])
-
+def test_setup_dry_run_reports_private_config_path(capsys, tmp_path):
+    exit_code = main(
+        [
+            "setup",
+            "--dry-run",
+            "--config-path",
+            str(tmp_path / "bridge.json"),
+        ]
+    )
     payload = json.loads(capsys.readouterr().out)
 
-    assert exit_code != 0
-    assert payload["ok"] is False
-    assert payload["error"]["category"] == "not-implemented"
-    assert payload["task_id"]
-    assert payload["artifacts"]["code_format"] == ""
-    assert payload["meta"]["mode"] == "doctor"
-    assert payload["timing"]["total_ms"] == 0
-
-
-def test_setup_returns_not_implemented_json(capsys):
-    exit_code = main(["setup"])
-
-    payload = json.loads(capsys.readouterr().out)
-
-    assert exit_code != 0
-    assert payload["ok"] is False
-    assert payload["error"]["category"] == "not-implemented"
-
-
-def test_doctor_returns_not_implemented_json(capsys):
-    exit_code = main(["doctor"])
-
-    payload = json.loads(capsys.readouterr().out)
-
-    assert exit_code != 0
-    assert payload["ok"] is False
-    assert payload["error"]["category"] == "not-implemented"
+    assert exit_code == 0
+    assert payload["ok"] is True
+    assert payload["config_path"].endswith("bridge.json")

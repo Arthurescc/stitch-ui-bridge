@@ -1,10 +1,20 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from time import perf_counter
+from urllib.error import URLError
+from urllib.request import urlopen
 
+from stitch_ui_bridge.browser import probe_cdp_endpoint
+from stitch_ui_bridge.config import (
+    default_local_config_path,
+    load_local_config,
+    write_local_config,
+)
 from stitch_ui_bridge.models import BridgeResult, new_task_id
+from stitch_ui_bridge.models import BridgeConfig
 from stitch_ui_bridge.prompting import PROMPT_PREFIX, build_prompt
 
 
@@ -26,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     setup = subparsers.add_parser("setup")
     setup.add_argument("--dry-run", action="store_true")
     setup.add_argument("--config-path", type=Path)
+    setup.add_argument("--cdp-url", default="http://127.0.0.1:9222")
+    setup.add_argument("--stitch-url", default="https://stitch.withgoogle.com")
+    setup.add_argument("--chrome-executable", default="")
+    setup.add_argument("--chrome-profile-dir", default="")
 
     doctor = subparsers.add_parser("doctor")
     doctor.add_argument("--json", action="store_true")
@@ -48,7 +62,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
             task_id=new_task_id(),
             prompt_final=prompt_final,
             category=NOT_IMPLEMENTED_CATEGORY,
-            message="Live generation (without --dry-run) is not implemented until Task 4.",
+            message="Live generation (without --dry-run) is not implemented until Task 5.",
             mode="pending-live",
             browser="none",
             total_ms=total_ms,
@@ -70,20 +84,76 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
-def not_implemented_failure(command: str, mode: str) -> BridgeResult:
-    return BridgeResult.failure(
-        task_id=new_task_id(),
-        prompt_final="",
-        category=NOT_IMPLEMENTED_CATEGORY,
-        message=f"{command} is not implemented until Task 4.",
-        mode=mode,
-        browser="none",
-        total_ms=0,
+def cmd_setup(args: argparse.Namespace) -> int:
+    config_path = args.config_path or default_local_config_path()
+    config = BridgeConfig(
+        cdp_url=args.cdp_url,
+        stitch_url=args.stitch_url,
+        chrome_executable=args.chrome_executable,
+        chrome_profile_dir=args.chrome_profile_dir,
     )
+    if not args.dry_run:
+        write_local_config(config, config_path)
+    print(
+        json.dumps(
+            {
+                "ok": True,
+                "config_path": str(config_path),
+                "dry_run": args.dry_run,
+                "next": "Run stitch-ui doctor --json",
+            }
+        )
+    )
+    return 0
 
 
-def print_not_implemented(command: str, mode: str) -> int:
-    print(not_implemented_failure(command, mode).to_json())
+
+def probe_stitch_url(stitch_url: str) -> bool:
+    try:
+        with urlopen(stitch_url, timeout=2):
+            return True
+    except (URLError, TimeoutError, OSError, ValueError):
+        return False
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    config_path = args.config_path or default_local_config_path()
+    if not config_path.exists():
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "config_path": str(config_path),
+                    "checks": {
+                        "config_exists": False,
+                        "cdp_available": False,
+                        "stitch_reachable": False,
+                    },
+                }
+            )
+        )
+        return 1
+
+    config = load_local_config(config_path)
+    cdp_probe = probe_cdp_endpoint(config.cdp_url)
+    checks = {
+        "config_exists": True,
+        "cdp_available": bool(cdp_probe.get("available")),
+        "stitch_reachable": probe_stitch_url(config.stitch_url),
+    }
+    ok = all(checks.values())
+    print(
+        json.dumps(
+            {
+                "ok": ok,
+                "config_path": str(config_path),
+                "checks": checks,
+                "cdp": cdp_probe,
+            }
+        )
+    )
+    if ok:
+        return 0
     return 1
 
 
@@ -92,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         return cmd_generate(args)
     if args.command == "setup":
-        return print_not_implemented("setup", "setup")
+        return cmd_setup(args)
     if args.command == "doctor":
-        return print_not_implemented("doctor", "doctor")
+        return cmd_doctor(args)
     raise ValueError(f"Unsupported command: {args.command}")
