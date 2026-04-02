@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+from time import monotonic
 from urllib.error import URLError
+from urllib.parse import urlparse
 from urllib.request import urlopen
 
 
@@ -59,6 +61,44 @@ def first_matching_text(page, selectors: list[str]) -> str:
     return ""
 
 
+def first_matching_locator(page, selectors: list[str]):
+    for selector in selectors:
+        locator = page.locator(selector).first
+        if locator.count():
+            return locator
+    return None
+
+
+def _is_stitch_page_url(page_url: str, stitch_url: str) -> bool:
+    if not page_url:
+        return False
+    if page_url.rstrip("/") == stitch_url.rstrip("/"):
+        return True
+
+    page_host = urlparse(page_url).hostname
+    stitch_host = urlparse(stitch_url).hostname
+    if not page_host or not stitch_host:
+        return False
+    return page_host.lower() == stitch_host.lower()
+
+
+def select_stitch_page(context, stitch_url: str):
+    for page in context.pages:
+        if _is_stitch_page_url(getattr(page, "url", ""), stitch_url):
+            return page
+    return context.new_page()
+
+
+def _first_non_empty_locator_text(page, selectors: list[str]) -> str:
+    for selector in selectors:
+        locator = page.locator(selector).first
+        if locator.count():
+            text = locator.inner_text().strip()
+            if text:
+                return text
+    return ""
+
+
 class PlaywrightStitchDriver:
     def generate(self, *, prompt_final, config, timeout_seconds):
         from playwright.sync_api import sync_playwright
@@ -71,24 +111,32 @@ class PlaywrightStitchDriver:
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(config.cdp_url)
             context = browser.contexts[0]
-            page = context.pages[0] if context.pages else context.new_page()
-            page.goto(config.stitch_url, wait_until="networkidle")
+            page = select_stitch_page(context, config.stitch_url)
+            if not _is_stitch_page_url(getattr(page, "url", ""), config.stitch_url):
+                page.goto(config.stitch_url, wait_until="networkidle")
 
-            prompt_input = page.locator(selectors["prompt_input"][0]).first
+            prompt_input = first_matching_locator(page, selectors["prompt_input"])
+            if prompt_input is None:
+                raise RuntimeError("Unable to locate Stitch prompt input")
             prompt_input.fill(prompt_final)
-            page.locator(selectors["submit_button"][0]).first.click()
-            page.wait_for_timeout(min(timeout_seconds, 90) * 1000)
 
-            for selector in selectors["code_output"]:
-                locator = page.locator(selector).first
-                if locator.count():
-                    text = locator.inner_text().strip()
-                    if text:
-                        return {
-                            "code": text,
-                            "code_format": "stitch-export",
-                            "preview_text": text[:120],
-                            "browser": "chrome-existing-session",
-                        }
+            submit_button = first_matching_locator(page, selectors["submit_button"])
+            if submit_button is None:
+                raise RuntimeError("Unable to locate Stitch submit button")
+            submit_button.click()
 
-        raise RuntimeError("Unable to extract generated code from Stitch")
+            deadline = monotonic() + max(timeout_seconds, 0)
+            while True:
+                text = _first_non_empty_locator_text(page, selectors["code_output"])
+                if text:
+                    return {
+                        "code": text,
+                        "code_format": "stitch-export",
+                        "preview_text": text[:120],
+                        "browser": "chrome-existing-session",
+                    }
+                if monotonic() >= deadline:
+                    break
+                page.wait_for_timeout(250)
+
+        raise RuntimeError("Unable to extract generated code from Stitch before timeout")

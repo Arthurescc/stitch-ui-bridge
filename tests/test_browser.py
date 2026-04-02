@@ -1,4 +1,9 @@
-from stitch_ui_bridge.browser import first_matching_text, probe_cdp_endpoint
+from stitch_ui_bridge.browser import (
+    first_matching_locator,
+    first_matching_text,
+    probe_cdp_endpoint,
+    select_stitch_page,
+)
 
 
 class FakePage:
@@ -7,6 +12,44 @@ class FakePage:
 
     def text_for(self, selector):
         return self.values.get(selector, "")
+
+
+class FakeLocator:
+    def __init__(self, selector, exists):
+        self.selector = selector
+        self._exists = exists
+
+    @property
+    def first(self):
+        return self
+
+    def count(self):
+        return 1 if self._exists else 0
+
+
+class FakeLocatorPage:
+    def __init__(self, present):
+        self.present = present
+
+    def locator(self, selector):
+        return FakeLocator(selector, self.present.get(selector, False))
+
+
+class FakeBrowserPage:
+    def __init__(self, url):
+        self.url = url
+
+
+class FakeContext:
+    def __init__(self, pages):
+        self.pages = list(pages)
+        self.new_page_calls = 0
+
+    def new_page(self):
+        self.new_page_calls += 1
+        page = FakeBrowserPage("about:blank")
+        self.pages.append(page)
+        return page
 
 
 def test_first_matching_text_uses_fallback_selector_order():
@@ -20,6 +63,35 @@ def test_first_matching_text_uses_fallback_selector_order():
     text = first_matching_text(page, ["[data-testid='primary']", "pre code"])
 
     assert text == "export default function View() {}"
+
+
+def test_first_matching_locator_returns_first_existing_selector():
+    page = FakeLocatorPage({"textarea": False, "[contenteditable='true']": True})
+
+    locator = first_matching_locator(page, ["textarea", "[contenteditable='true']"])
+
+    assert locator is not None
+    assert locator.selector == "[contenteditable='true']"
+
+
+def test_select_stitch_page_prefers_matching_existing_page():
+    unrelated = FakeBrowserPage("https://example.com/dashboard")
+    matching_host = FakeBrowserPage("https://stitch.withgoogle.com/workspace/abc")
+    context = FakeContext([unrelated, matching_host])
+
+    selected = select_stitch_page(context, "https://stitch.withgoogle.com/")
+
+    assert selected is matching_host
+    assert context.new_page_calls == 0
+
+
+def test_select_stitch_page_creates_new_page_when_no_match():
+    context = FakeContext([FakeBrowserPage("https://example.com/dashboard")])
+
+    selected = select_stitch_page(context, "https://stitch.withgoogle.com/")
+
+    assert context.new_page_calls == 1
+    assert selected is context.pages[-1]
 
 
 def test_probe_cdp_endpoint_returns_false_for_unreachable_port():
