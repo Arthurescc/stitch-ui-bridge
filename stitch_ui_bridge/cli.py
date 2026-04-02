@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from time import perf_counter
 
 from stitch_ui_bridge.models import BridgeResult, new_task_id
-from stitch_ui_bridge.prompting import build_prompt
+from stitch_ui_bridge.prompting import PROMPT_PREFIX, build_prompt
+
+
+NOT_IMPLEMENTED_CATEGORY = "not-implemented"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -37,20 +41,46 @@ def cmd_generate(args: argparse.Namespace) -> int:
         goal=args.prompt,
         style=args.style,
         constraints=args.constraint,
-        prefix="Return code only.",
+        prefix=PROMPT_PREFIX,
     )
+    total_ms = int((perf_counter() - started) * 1000)
+    if not args.dry_run:
+        failure = BridgeResult.failure(
+            task_id=new_task_id(),
+            prompt_final=prompt_final,
+            category=NOT_IMPLEMENTED_CATEGORY,
+            message="Live generation (without --dry-run) is not implemented until Task 4.",
+            mode="pending-live",
+            browser="none",
+            total_ms=total_ms,
+        )
+        print(failure.to_json())
+        return 1
+
     result = BridgeResult.success(
         task_id=new_task_id(),
         prompt_final=prompt_final,
         code="// dry-run: no browser call was made",
         code_format="stitch-export",
         preview_text=args.prompt,
-        mode="dry-run" if args.dry_run else "pending-live",
+        mode="dry-run",
         browser="none",
-        total_ms=int((perf_counter() - started) * 1000),
+        total_ms=total_ms,
     )
     print(result.to_json())
     return 0
+
+
+def print_not_implemented(command: str) -> int:
+    payload = {
+        "ok": False,
+        "error": {
+            "category": NOT_IMPLEMENTED_CATEGORY,
+            "message": f"{command} is not implemented until Task 4.",
+        },
+    }
+    print(json.dumps(payload, ensure_ascii=False))
+    return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -58,9 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         return cmd_generate(args)
     if args.command == "setup":
-        print('{"ok": true, "next": "configure browser driver"}')
-        return 0
+        return print_not_implemented("setup")
     if args.command == "doctor":
-        print('{"ok": true, "checks": {}}')
-        return 0
+        return print_not_implemented("doctor")
     raise ValueError(f"Unsupported command: {args.command}")

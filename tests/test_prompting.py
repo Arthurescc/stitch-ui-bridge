@@ -1,4 +1,4 @@
-from stitch_ui_bridge.prompting import build_prompt
+from stitch_ui_bridge.prompting import PROMPT_PREFIX, build_prompt
 
 
 def test_build_prompt_shapes_goal_style_constraints():
@@ -6,10 +6,9 @@ def test_build_prompt_shapes_goal_style_constraints():
         goal="Design a billing dashboard",
         style="clean SaaS",
         constraints=["desktop first", "high information density"],
-        prefix="Return code only.",
     )
 
     assert "Goal: Design a billing dashboard" in prompt
     assert "Style: clean SaaS" in prompt
     assert "Constraints: desktop first; high information density" in prompt
-    assert prompt.endswith("Output: Return code only.")
+    assert prompt.endswith(f"Output: {PROMPT_PREFIX}")

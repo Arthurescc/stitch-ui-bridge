@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+PROMPT_PREFIX = "Return code only. Do not add commentary."
+
 
 def build_prompt(
     *,
     goal: str,
     style: str = "",
     constraints: list[str] | None = None,
-    prefix: str = "Return code only.",
+    prefix: str = PROMPT_PREFIX,
 ) -> str:
     constraint_text = "; ".join(constraints or [])
     lines = [f"Goal: {goal}"]
