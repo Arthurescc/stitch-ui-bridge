@@ -82,9 +82,18 @@ def _is_stitch_page_url(page_url: str, stitch_url: str) -> bool:
     return page_host.lower() == stitch_host.lower()
 
 
-def select_stitch_page(context, stitch_url: str):
+def _is_usable_generation_page(page, prompt_input_selectors: list[str]) -> bool:
+    try:
+        return first_matching_locator(page, prompt_input_selectors) is not None
+    except Exception:
+        return False
+
+
+def select_stitch_page(context, stitch_url: str, prompt_input_selectors: list[str]):
     for page in context.pages:
-        if _is_stitch_page_url(getattr(page, "url", ""), stitch_url):
+        if _is_stitch_page_url(
+            getattr(page, "url", ""), stitch_url
+        ) and _is_usable_generation_page(page, prompt_input_selectors):
             return page
     return context.new_page()
 
@@ -99,6 +108,17 @@ def _first_non_empty_locator_text(page, selectors: list[str]) -> str:
     return ""
 
 
+def _remaining_timeout_ms(deadline: float) -> int:
+    return max(0, int((deadline - monotonic()) * 1000))
+
+
+def _require_remaining_timeout_ms(deadline: float, stage: str) -> int:
+    remaining = _remaining_timeout_ms(deadline)
+    if remaining <= 0:
+        raise RuntimeError(f"Timed out before {stage}")
+    return remaining
+
+
 class PlaywrightStitchDriver:
     def generate(self, *, prompt_final, config, timeout_seconds):
         from playwright.sync_api import sync_playwright
@@ -111,21 +131,38 @@ class PlaywrightStitchDriver:
         with sync_playwright() as playwright:
             browser = playwright.chromium.connect_over_cdp(config.cdp_url)
             context = browser.contexts[0]
-            page = select_stitch_page(context, config.stitch_url)
-            if not _is_stitch_page_url(getattr(page, "url", ""), config.stitch_url):
-                page.goto(config.stitch_url, wait_until="networkidle")
+            deadline = monotonic() + max(timeout_seconds, 0)
+            page = select_stitch_page(
+                context,
+                config.stitch_url,
+                selectors["prompt_input"],
+            )
+            if not _is_usable_generation_page(page, selectors["prompt_input"]):
+                page.goto(
+                    config.stitch_url,
+                    wait_until="networkidle",
+                    timeout=_require_remaining_timeout_ms(
+                        deadline, "loading Stitch page"
+                    ),
+                )
 
             prompt_input = first_matching_locator(page, selectors["prompt_input"])
             if prompt_input is None:
                 raise RuntimeError("Unable to locate Stitch prompt input")
-            prompt_input.fill(prompt_final)
+            prompt_input.fill(
+                prompt_final,
+                timeout=_require_remaining_timeout_ms(deadline, "filling prompt"),
+            )
 
             submit_button = first_matching_locator(page, selectors["submit_button"])
             if submit_button is None:
                 raise RuntimeError("Unable to locate Stitch submit button")
-            submit_button.click()
+            submit_button.click(
+                timeout=_require_remaining_timeout_ms(
+                    deadline, "submitting generation request"
+                )
+            )
 
-            deadline = monotonic() + max(timeout_seconds, 0)
             while True:
                 text = _first_non_empty_locator_text(page, selectors["code_output"])
                 if text:
@@ -134,9 +171,10 @@ class PlaywrightStitchDriver:
                         "code_format": "stitch-export",
                         "preview_text": text[:120],
                         "browser": "chrome-existing-session",
-                    }
-                if monotonic() >= deadline:
+                }
+                remaining_ms = _remaining_timeout_ms(deadline)
+                if remaining_ms <= 0:
                     break
-                page.wait_for_timeout(250)
+                page.wait_for_timeout(min(250, remaining_ms))
 
         raise RuntimeError("Unable to extract generated code from Stitch before timeout")

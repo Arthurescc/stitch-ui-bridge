@@ -29,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--json", action="store_true")
     generate.add_argument("--dry-run", action="store_true")
     generate.add_argument("--config-path", type=Path)
-    generate.add_argument("--timeout", type=int, default=90)
+    generate.add_argument("--timeout", type=int)
 
     setup = subparsers.add_parser("setup")
     setup.add_argument("--dry-run", action="store_true")
@@ -51,71 +51,89 @@ def cmd_generate(
     driver_factory=None,
 ) -> int:
     started = perf_counter()
-    prompt_final = build_prompt(
-        goal=args.prompt,
-        style=args.style,
-        constraints=args.constraint,
-        prefix=PROMPT_PREFIX,
-    )
-    total_ms = int((perf_counter() - started) * 1000)
-    if not args.dry_run:
-        config_path = args.config_path or default_local_config_path()
-        try:
-            config = load_local_config(config_path)
-        except (ValueError, OSError) as exc:
-            failure = BridgeResult.failure(
-                task_id=new_task_id(),
-                prompt_final=prompt_final,
-                category="invalid-config",
-                message=str(exc),
-                mode="browser-automation",
-                browser="none",
-                total_ms=total_ms,
-            )
-            print(failure.to_json())
-            return 1
-
-        driver = driver_factory() if driver_factory else PlaywrightStitchDriver()
-        try:
-            artifacts = driver.generate(
-                prompt_final=prompt_final,
-                config=config,
-                timeout_seconds=args.timeout,
-            )
-        except Exception as exc:  # pragma: no cover - defensive contract guard
-            failure = BridgeResult.failure(
-                task_id=new_task_id(),
-                prompt_final=prompt_final,
-                category="browser-automation-failed",
-                message=str(exc),
-                mode="browser-automation",
-                browser="none",
-                total_ms=total_ms,
-            )
-            print(failure.to_json())
-            return 1
-
+    if args.dry_run:
+        prompt_final = build_prompt(
+            goal=args.prompt,
+            style=args.style,
+            constraints=args.constraint,
+            prefix=PROMPT_PREFIX,
+        )
+        total_ms = int((perf_counter() - started) * 1000)
         result = BridgeResult.success(
             task_id=new_task_id(),
             prompt_final=prompt_final,
-            code=artifacts["code"],
-            code_format=artifacts["code_format"],
-            preview_text=artifacts["preview_text"],
-            mode="browser-automation",
-            browser=artifacts["browser"],
+            code="// dry-run: no browser call was made",
+            code_format="stitch-export",
+            preview_text=args.prompt,
+            mode="dry-run",
+            browser="none",
             total_ms=total_ms,
         )
         print(result.to_json())
         return 0
 
+    fallback_prompt = build_prompt(
+        goal=args.prompt,
+        style=args.style,
+        constraints=args.constraint,
+        prefix=PROMPT_PREFIX,
+    )
+    config_path = args.config_path or default_local_config_path()
+    try:
+        config = load_local_config(config_path)
+    except (ValueError, OSError) as exc:
+        total_ms = int((perf_counter() - started) * 1000)
+        failure = BridgeResult.failure(
+            task_id=new_task_id(),
+            prompt_final=fallback_prompt,
+            category="invalid-config",
+            message=str(exc),
+            mode="browser-automation",
+            browser="none",
+            total_ms=total_ms,
+        )
+        print(failure.to_json())
+        return 1
+
+    prompt_final = build_prompt(
+        goal=args.prompt,
+        style=args.style,
+        constraints=args.constraint,
+        prefix=config.prompt_prefix,
+    )
+    timeout_seconds = (
+        args.timeout if args.timeout is not None else config.default_timeout_seconds
+    )
+    driver = driver_factory() if driver_factory else PlaywrightStitchDriver()
+    try:
+        artifacts = driver.generate(
+            prompt_final=prompt_final,
+            config=config,
+            timeout_seconds=timeout_seconds,
+        )
+    except Exception as exc:  # pragma: no cover - defensive contract guard
+        total_ms = int((perf_counter() - started) * 1000)
+        failure = BridgeResult.failure(
+            task_id=new_task_id(),
+            prompt_final=prompt_final,
+            category="browser-automation-failed",
+            message=str(exc),
+            mode="browser-automation",
+            browser="none",
+            total_ms=total_ms,
+        )
+        print(failure.to_json())
+        return 1
+
+    total_ms = int((perf_counter() - started) * 1000)
     result = BridgeResult.success(
         task_id=new_task_id(),
         prompt_final=prompt_final,
-        code="// dry-run: no browser call was made",
-        code_format="stitch-export",
-        preview_text=args.prompt,
-        mode="dry-run",
-        browser="none",
+        code=artifacts["code"],
+        code_format=artifacts["code_format"],
+        preview_text=artifacts["preview_text"],
+        mode="browser-automation",
+        browser=artifacts["browser"],
         total_ms=total_ms,
     )
     print(result.to_json())

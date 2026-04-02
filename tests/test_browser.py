@@ -36,8 +36,12 @@ class FakeLocatorPage:
 
 
 class FakeBrowserPage:
-    def __init__(self, url):
+    def __init__(self, url, present=None):
         self.url = url
+        self.present = present or {}
+
+    def locator(self, selector):
+        return FakeLocator(selector, self.present.get(selector, False))
 
 
 class FakeContext:
@@ -74,21 +78,35 @@ def test_first_matching_locator_returns_first_existing_selector():
     assert locator.selector == "[contenteditable='true']"
 
 
-def test_select_stitch_page_prefers_matching_existing_page():
-    unrelated = FakeBrowserPage("https://example.com/dashboard")
-    matching_host = FakeBrowserPage("https://stitch.withgoogle.com/workspace/abc")
-    context = FakeContext([unrelated, matching_host])
+def test_select_stitch_page_prefers_matching_usable_page():
+    same_host_but_unusable = FakeBrowserPage(
+        "https://stitch.withgoogle.com/docs",
+        {"textarea": False},
+    )
+    matching_usable = FakeBrowserPage(
+        "https://stitch.withgoogle.com/workspace/abc",
+        {"textarea": True},
+    )
+    context = FakeContext([same_host_but_unusable, matching_usable])
 
-    selected = select_stitch_page(context, "https://stitch.withgoogle.com/")
+    selected = select_stitch_page(
+        context,
+        "https://stitch.withgoogle.com/",
+        ["textarea", "[contenteditable='true']"],
+    )
 
-    assert selected is matching_host
+    assert selected is matching_usable
     assert context.new_page_calls == 0
 
 
-def test_select_stitch_page_creates_new_page_when_no_match():
-    context = FakeContext([FakeBrowserPage("https://example.com/dashboard")])
+def test_select_stitch_page_creates_new_page_when_only_same_host_non_generation_tab_exists():
+    context = FakeContext([FakeBrowserPage("https://stitch.withgoogle.com/help", {"textarea": False})])
 
-    selected = select_stitch_page(context, "https://stitch.withgoogle.com/")
+    selected = select_stitch_page(
+        context,
+        "https://stitch.withgoogle.com/",
+        ["textarea", "[contenteditable='true']"],
+    )
 
     assert context.new_page_calls == 1
     assert selected is context.pages[-1]
