@@ -4,3 +4,26 @@ from stitch_ui_bridge.browser import probe_cdp_endpoint
 def test_probe_cdp_endpoint_returns_false_for_unreachable_port():
     probe = probe_cdp_endpoint("http://127.0.0.1:65530")
     assert probe["available"] is False
+
+
+def test_probe_cdp_endpoint_returns_false_when_json_payload_is_not_object(monkeypatch):
+    class FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def read(self):
+            return b"[]"
+
+    def fake_urlopen(_url: str, timeout: int = 2):
+        return FakeResponse()
+
+    monkeypatch.setattr("stitch_ui_bridge.browser.urlopen", fake_urlopen)
+    probe = probe_cdp_endpoint("http://127.0.0.1:9222")
+    assert probe == {
+        "available": False,
+        "browser": "",
+        "web_socket_debugger_url": "",
+    }
