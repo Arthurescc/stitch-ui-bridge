@@ -1,8 +1,10 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from stitch_ui_bridge.config import default_local_config_path, load_local_config
-from stitch_ui_bridge.models import BridgeResult
+from stitch_ui_bridge.models import BridgeResult, new_task_id
 
 
 def test_default_local_config_path_prefers_localappdata(monkeypatch):
@@ -51,3 +53,47 @@ def test_bridge_result_serializes_to_cli_json():
     assert payload["ok"] is True
     assert payload["artifacts"]["code_format"] == "stitch-export"
     assert payload["meta"]["mode"] == "dry-run"
+
+
+def test_load_local_config_rejects_invalid_selector_overrides(tmp_path):
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        json.dumps(
+            {
+                "cdp_url": "http://127.0.0.1:9222",
+                "stitch_url": "https://stitch.withgoogle.com/",
+                "selector_overrides": {"code_output": "not-a-list"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError) as exc:
+        load_local_config(config_file)
+
+    assert str(config_file) in str(exc.value)
+
+
+def test_load_local_config_rejects_non_positive_timeout(tmp_path):
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        json.dumps(
+            {
+                "cdp_url": "http://127.0.0.1:9222",
+                "stitch_url": "https://stitch.withgoogle.com/",
+                "default_timeout_seconds": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError) as exc:
+        load_local_config(config_file)
+
+    assert str(config_file) in str(exc.value)
+
+
+def test_new_task_id_generates_unique_values():
+    seen = {new_task_id() for _ in range(100)}
+    assert len(seen) == 100
+    assert all(value.startswith("task-") for value in seen)

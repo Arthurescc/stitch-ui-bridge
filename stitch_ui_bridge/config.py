@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 from stitch_ui_bridge.models import BridgeConfig
 
@@ -17,17 +18,60 @@ def default_local_config_path() -> Path:
     return Path.home() / ".config" / "stitch-ui-bridge" / "config.json"
 
 
+def _validate_selector_overrides(
+    selector_overrides: Any, config_path: Path
+) -> dict[str, list[str]]:
+    if selector_overrides is None:
+        return {}
+    if not isinstance(selector_overrides, dict):
+        raise ValueError(
+            f"{config_path}: selector_overrides must be a dict[str, list[str]], got {type(selector_overrides).__name__}"
+        )
+    validated: dict[str, list[str]] = {}
+    for key, value in selector_overrides.items():
+        if not isinstance(key, str):
+            raise ValueError(
+                f"{config_path}: selector_overrides keys must be strings, got {type(key).__name__}"
+            )
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            raise ValueError(
+                f"{config_path}: selector_overrides values must be lists of strings, got {type(value).__name__} for {key!r}"
+            )
+        validated[key] = value
+    return validated
+
+
+def _validate_default_timeout(seconds: Any, config_path: Path) -> int:
+    try:
+        timeout = int(seconds)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{config_path}: default_timeout_seconds must be an integer greater than 0, got {seconds!r}"
+        )
+    if timeout <= 0:
+        raise ValueError(
+            f"{config_path}: default_timeout_seconds must be greater than 0, got {timeout}"
+        )
+    return timeout
+
+
 def load_local_config(path: Path | None = None) -> BridgeConfig:
     config_path = path or default_local_config_path()
     data = json.loads(config_path.read_text(encoding="utf-8"))
+    selector_overrides = _validate_selector_overrides(
+        data.get("selector_overrides"), config_path
+    )
+    timeout_seconds = _validate_default_timeout(
+        data.get("default_timeout_seconds", 90), config_path
+    )
     return BridgeConfig(
         cdp_url=data["cdp_url"],
         stitch_url=data["stitch_url"],
         chrome_executable=data.get("chrome_executable", ""),
         chrome_profile_dir=data.get("chrome_profile_dir", ""),
-        default_timeout_seconds=int(data.get("default_timeout_seconds", 90)),
+        default_timeout_seconds=timeout_seconds,
         prompt_prefix=data.get("prompt_prefix", "Return code only. Do not add commentary."),
-        selector_overrides=data.get("selector_overrides", {}),
+        selector_overrides=selector_overrides,
     )
 
 
