@@ -134,7 +134,28 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         )
         return 1
 
-    config = load_local_config(config_path)
+    try:
+        config = load_local_config(config_path)
+    except (ValueError, OSError) as exc:
+        print(
+            json.dumps(
+                {
+                    "ok": False,
+                    "config_path": str(config_path),
+                    "checks": {
+                        "config_exists": True,
+                        "cdp_available": False,
+                        "stitch_reachable": False,
+                    },
+                    "error": {
+                        "category": "invalid-config",
+                        "message": str(exc),
+                    },
+                }
+            )
+        )
+        return 1
+
     cdp_probe = probe_cdp_endpoint(config.cdp_url)
     checks = {
         "config_exists": True,

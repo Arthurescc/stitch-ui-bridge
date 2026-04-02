@@ -75,3 +75,16 @@ def test_setup_dry_run_reports_private_config_path(capsys, tmp_path):
     assert exit_code == 0
     assert payload["ok"] is True
     assert payload["config_path"].endswith("bridge.json")
+
+
+def test_doctor_reports_invalid_config_as_structured_json(capsys, tmp_path):
+    config_path = tmp_path / "invalid.json"
+    config_path.write_text("{not-json", encoding="utf-8")
+
+    exit_code = main(["doctor", "--json", "--config-path", str(config_path)])
+    payload = json.loads(capsys.readouterr().out)
+
+    assert exit_code != 0
+    assert payload["ok"] is False
+    assert payload["checks"]["config_exists"] is True
+    assert payload["error"]["category"] == "invalid-config"

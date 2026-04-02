@@ -19,10 +19,16 @@ def probe_cdp_endpoint(cdp_url: str) -> dict[str, object]:
             payload = json.loads(response.read().decode("utf-8"))
         if not isinstance(payload, dict):
             return _unavailable_probe()
+        browser = payload.get("Browser")
+        ws_url = payload.get("webSocketDebuggerUrl")
+        if not isinstance(browser, str) or not browser:
+            return _unavailable_probe()
+        if not isinstance(ws_url, str) or not ws_url:
+            return _unavailable_probe()
         return {
             "available": True,
-            "browser": payload.get("Browser", ""),
-            "web_socket_debugger_url": payload.get("webSocketDebuggerUrl", ""),
+            "browser": browser,
+            "web_socket_debugger_url": ws_url,
         }
     except (URLError, TimeoutError, ValueError, OSError):
         return _unavailable_probe()
