@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 from time import perf_counter
 
@@ -71,15 +70,20 @@ def cmd_generate(args: argparse.Namespace) -> int:
     return 0
 
 
-def print_not_implemented(command: str) -> int:
-    payload = {
-        "ok": False,
-        "error": {
-            "category": NOT_IMPLEMENTED_CATEGORY,
-            "message": f"{command} is not implemented until Task 4.",
-        },
-    }
-    print(json.dumps(payload, ensure_ascii=False))
+def not_implemented_failure(command: str, mode: str) -> BridgeResult:
+    return BridgeResult.failure(
+        task_id=new_task_id(),
+        prompt_final="",
+        category=NOT_IMPLEMENTED_CATEGORY,
+        message=f"{command} is not implemented until Task 4.",
+        mode=mode,
+        browser="none",
+        total_ms=0,
+    )
+
+
+def print_not_implemented(command: str, mode: str) -> int:
+    print(not_implemented_failure(command, mode).to_json())
     return 1
 
 
@@ -88,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         return cmd_generate(args)
     if args.command == "setup":
-        return print_not_implemented("setup")
+        return print_not_implemented("setup", "setup")
     if args.command == "doctor":
-        return print_not_implemented("doctor")
+        return print_not_implemented("doctor", "doctor")
     raise ValueError(f"Unsupported command: {args.command}")

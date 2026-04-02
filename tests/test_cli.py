@@ -52,6 +52,34 @@ def test_generate_without_dry_run_returns_failure(capsys, tmp_path):
     assert payload["meta"]["mode"] == "pending-live"
 
 
+def test_setup_returns_structured_failure(capsys):
+    exit_code = main(["setup", "--dry-run"])
+
+    payload = json.loads(capsys.readouterr().out)
+
+    assert exit_code != 0
+    assert payload["ok"] is False
+    assert payload["error"]["category"] == "not-implemented"
+    assert payload["task_id"]
+    assert payload["artifacts"]["code_format"] == ""
+    assert payload["meta"]["mode"] == "setup"
+    assert payload["timing"]["total_ms"] == 0
+
+
+def test_doctor_returns_structured_failure(capsys):
+    exit_code = main(["doctor", "--json"])
+
+    payload = json.loads(capsys.readouterr().out)
+
+    assert exit_code != 0
+    assert payload["ok"] is False
+    assert payload["error"]["category"] == "not-implemented"
+    assert payload["task_id"]
+    assert payload["artifacts"]["code_format"] == ""
+    assert payload["meta"]["mode"] == "doctor"
+    assert payload["timing"]["total_ms"] == 0
+
+
 def test_setup_returns_not_implemented_json(capsys):
     exit_code = main(["setup"])
 
