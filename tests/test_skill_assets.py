@@ -56,3 +56,4 @@ def test_public_skill_files_exist_and_example_config_is_privacy_safe():
     assert "Gemini membership" in install_guide_text
 
     assert importlib.util.find_spec("stitch_ui_bridge.cli") is not None
+    assert importlib.util.find_spec("stitch_ui_bridge.__main__") is not None
