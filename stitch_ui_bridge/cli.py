@@ -93,7 +93,23 @@ def cmd_setup(args: argparse.Namespace) -> int:
         chrome_profile_dir=args.chrome_profile_dir,
     )
     if not args.dry_run:
-        write_local_config(config, config_path)
+        try:
+            write_local_config(config, config_path)
+        except OSError as exc:
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "config_path": str(config_path),
+                        "dry_run": args.dry_run,
+                        "error": {
+                            "category": "config-write-failed",
+                            "message": str(exc),
+                        },
+                    }
+                )
+            )
+            return 1
     print(
         json.dumps(
             {
