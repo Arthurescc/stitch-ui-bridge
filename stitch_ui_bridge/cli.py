@@ -7,7 +7,11 @@ from time import perf_counter
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from stitch_ui_bridge.browser import PlaywrightStitchDriver, probe_cdp_endpoint
+from stitch_ui_bridge.browser import (
+    PlaywrightStitchDriver,
+    StitchGenerationError,
+    probe_cdp_endpoint,
+)
 from stitch_ui_bridge.config import (
     default_local_config_path,
     load_local_config,
@@ -30,6 +34,11 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--dry-run", action="store_true")
     generate.add_argument("--config-path", type=Path)
     generate.add_argument("--timeout", type=int)
+    generate.add_argument(
+        "--model",
+        choices=["flash-3.0", "thinking-3.1-pro"],
+        default="",
+    )
 
     setup = subparsers.add_parser("setup")
     setup.add_argument("--dry-run", action="store_true")
@@ -110,9 +119,16 @@ def cmd_generate(
             prompt_final=prompt_final,
             config=config,
             timeout_seconds=timeout_seconds,
+            requested_model=args.model,
         )
     except Exception as exc:  # pragma: no cover - defensive contract guard
         total_ms = int((perf_counter() - started) * 1000)
+        extra_meta: dict[str, str] = {}
+        if isinstance(exc, StitchGenerationError):
+            if exc.stage_key:
+                extra_meta["stitch_stage"] = exc.stage_key
+            if exc.stage_label:
+                extra_meta["stitch_stage_label"] = exc.stage_label
         failure = BridgeResult.failure(
             task_id=new_task_id(),
             prompt_final=prompt_final,
@@ -121,6 +137,7 @@ def cmd_generate(
             mode="browser-automation",
             browser="none",
             total_ms=total_ms,
+            extra_meta=extra_meta,
         )
         print(failure.to_json())
         return 1
@@ -135,6 +152,11 @@ def cmd_generate(
         mode="browser-automation",
         browser=artifacts["browser"],
         total_ms=total_ms,
+        extra_meta={
+            "stitch_stage": artifacts.get("stage_key", ""),
+            "stitch_stage_label": artifacts.get("stage_label", ""),
+            "stitch_model": artifacts.get("selected_model", ""),
+        },
     )
     print(result.to_json())
     return 0

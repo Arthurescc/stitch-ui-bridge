@@ -84,7 +84,7 @@ def load_local_config(path: Path | None = None) -> BridgeConfig:
         data.get("selector_overrides"), config_path
     )
     timeout_seconds = _validate_default_timeout(
-        data.get("default_timeout_seconds", 90), config_path
+        data.get("default_timeout_seconds", 180), config_path
     )
     return BridgeConfig(
         cdp_url=cdp_url,

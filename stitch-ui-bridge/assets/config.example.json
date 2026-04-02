@@ -3,7 +3,7 @@
   "stitch_url": "https://stitch.withgoogle.com/",
   "chrome_executable": "",
   "chrome_profile_dir": "",
-  "default_timeout_seconds": 90,
+  "default_timeout_seconds": 180,
   "prompt_prefix": "Return code only. Do not add commentary.",
   "selector_overrides": {
     "prompt_input": [],

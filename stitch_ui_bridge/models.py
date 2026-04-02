@@ -11,7 +11,7 @@ class BridgeConfig:
     stitch_url: str
     chrome_executable: str = ""
     chrome_profile_dir: str = ""
-    default_timeout_seconds: int = 90
+    default_timeout_seconds: int = 180
     prompt_prefix: str = "Return code only. Do not add commentary."
     selector_overrides: dict[str, list[str]] = field(default_factory=dict)
 
@@ -38,7 +38,15 @@ class BridgeResult:
         mode: str,
         browser: str,
         total_ms: int,
+        extra_meta: dict[str, str] | None = None,
     ) -> "BridgeResult":
+        meta = {
+            "source": "stitch",
+            "mode": mode,
+            "browser": browser,
+        }
+        if extra_meta:
+            meta.update({key: value for key, value in extra_meta.items() if value})
         return cls(
             ok=True,
             task_id=task_id,
@@ -54,11 +62,7 @@ class BridgeResult:
                 "extract_ms": 0,
                 "total_ms": total_ms,
             },
-            meta={
-                "source": "stitch",
-                "mode": mode,
-                "browser": browser,
-            },
+            meta=meta,
         )
 
     @classmethod
@@ -72,7 +76,15 @@ class BridgeResult:
         mode: str,
         browser: str,
         total_ms: int,
+        extra_meta: dict[str, str] | None = None,
     ) -> "BridgeResult":
+        meta = {
+            "source": "stitch",
+            "mode": mode,
+            "browser": browser,
+        }
+        if extra_meta:
+            meta.update({key: value for key, value in extra_meta.items() if value})
         return cls(
             ok=False,
             task_id=task_id,
@@ -84,11 +96,7 @@ class BridgeResult:
                 "extract_ms": 0,
                 "total_ms": total_ms,
             },
-            meta={
-                "source": "stitch",
-                "mode": mode,
-                "browser": browser,
-            },
+            meta=meta,
             error={"category": category, "message": message},
         )
 
@@ -103,7 +111,7 @@ class BridgeResult:
                 "meta": self.meta,
                 "error": self.error,
             },
-            ensure_ascii=False,
+            ensure_ascii=True,
         )
 
 

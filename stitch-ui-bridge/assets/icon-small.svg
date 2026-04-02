@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Stitch UI Bridge small icon">
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="#c2410c" />
+  <rect x="18" y="34" width="32" height="24" rx="8" fill="#ffedd5" opacity="0.95" />
+  <path d="M24 60l7-6h12" fill="none" stroke="#ffedd5" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" />
+  <path d="M45 52h16c4 0 7 3 7 7v10c0 4 3 7 7 7h7" fill="none" stroke="#fff7ed" stroke-linecap="round" stroke-width="8" />
+  <path d="M89 41l8 10-8 10M108 41l-8 10 8 10" fill="none" stroke="#fed7aa" stroke-linecap="round" stroke-linejoin="round" stroke-width="6" />
+  <circle cx="73" cy="76" r="6" fill="#fde68a" />
+</svg>

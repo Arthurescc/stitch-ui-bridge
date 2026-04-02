@@ -1,7 +1,44 @@
-1. Install the package in editable mode from the repository root: python -m pip install -e .[dev]
-2. Run: stitch-ui setup --dry-run
-   Note: the CLI scaffold is present now; full command handling is added in later tasks.
-3. If CDP is unavailable, start Chrome with remote debugging enabled.
-4. Open Stitch in that browser session and sign in.
-5. Run: stitch-ui doctor --json
-6. Run: stitch-ui generate --prompt "Create a login page" --json
+Stitch UI Bridge quick start
+
+1. Open the repository root and install in editable mode:
+   python -m pip install -e .[dev]
+2. Verify the CLI resolves in your environment:
+   stitch-ui setup --dry-run
+   If `stitch-ui` is not on PATH, invoke the installed script from your Python `Scripts/` directory.
+3. Keep your live browser data private:
+   The public repo does not store cookies, tokens, Chrome profile paths, or local account data.
+   The bridge writes local config to your user config directory, not into this repository.
+4. Prepare a Chrome session that Stitch can reuse:
+   Start Chrome with remote debugging enabled, or launch a private local clone of your Chrome profile for CDP use.
+   Open [Stitch](https://stitch.withgoogle.com/) in that browser session and make sure you are signed in.
+5. Create or preview your private bridge config:
+   stitch-ui setup --dry-run
+   stitch-ui setup --cdp-url "http://127.0.0.1:9222" --stitch-url "https://stitch.withgoogle.com/"
+6. Check the local bridge before asking for a design:
+   stitch-ui doctor --json
+7. If you are wiring this into Codex, Claude Code, Cursor, or another client, add one user-facing preflight question before spec generation:
+   Ask whether the user has Gemini membership and wants the higher-quality `Thinking with 3.1 Pro` path.
+   Only pass `--model thinking-3.1-pro` after the user confirms access in the signed-in Stitch session.
+8. Smoke-test the dry-run contract:
+   stitch-ui generate --prompt "Create a login page" --style "minimal" --constraint "mobile first" --dry-run --json
+9. Run a live Stitch generation:
+   stitch-ui generate --prompt "Create a settings screen for a desktop SaaS admin panel" --style "clean enterprise" --constraint "desktop first" --json --timeout 180
+10. Optional premium model path for spec generation when the user has Gemini membership:
+   stitch-ui generate --prompt "Create a settings screen for a desktop SaaS admin panel" --style "clean enterprise" --constraint "desktop first" --model thinking-3.1-pro --json --timeout 180
+
+What comes back
+
+- `artifacts.code` contains the raw Stitch-exported HTML that the caller can adapt.
+- The bridge prefers Stitch's downloadable project export when inline code is not exposed in the page DOM.
+- `meta.stitch_stage` and `meta.stitch_stage_label` report the latest observed Stitch generation stage, which helps explain whether Stitch is still crafting, imagining, building the design system, or ready to export.
+- `meta.stitch_model` reports the selected Stitch model when the caller requested one.
+- Framework adaptation stays with the calling client or downstream tooling.
+
+Verification
+
+- `quick_validate.py` passes for `stitch-ui-bridge`
+- `pytest` passes
+- `stitch-ui setup --dry-run` returns `ok: true`
+- `stitch-ui doctor --json` returns structured checks
+- `stitch-ui generate --dry-run --json` returns the dry-run contract
+- A logged-in Chrome Stitch session returns non-empty exported code from `stitch-ui generate`
