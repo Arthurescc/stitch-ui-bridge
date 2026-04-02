@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 from stitch_ui_bridge.models import BridgeConfig
 
@@ -41,23 +41,45 @@ def _validate_selector_overrides(
     return validated
 
 
+def _ensure_mapping(data: Any, config_path: Path) -> Mapping[str, Any]:
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"{config_path}: expected JSON object at top level, got {type(data).__name__}"
+        )
+    return data
+
+
+def _validate_required_string(
+    data: Mapping[str, Any], key: str, config_path: Path
+) -> str:
+    value = data.get(key)
+    if value is None:
+        raise ValueError(f"{config_path}: {key} is required")
+    if not isinstance(value, str):
+        raise ValueError(
+            f"{config_path}: {key} must be a string; got {type(value).__name__}"
+        )
+    return value
+
+
 def _validate_default_timeout(seconds: Any, config_path: Path) -> int:
-    try:
-        timeout = int(seconds)
-    except (TypeError, ValueError):
+    if isinstance(seconds, bool) or not isinstance(seconds, int):
         raise ValueError(
             f"{config_path}: default_timeout_seconds must be an integer greater than 0, got {seconds!r}"
         )
-    if timeout <= 0:
+    if seconds <= 0:
         raise ValueError(
-            f"{config_path}: default_timeout_seconds must be greater than 0, got {timeout}"
+            f"{config_path}: default_timeout_seconds must be greater than 0, got {seconds}"
         )
-    return timeout
+    return seconds
 
 
 def load_local_config(path: Path | None = None) -> BridgeConfig:
     config_path = path or default_local_config_path()
-    data = json.loads(config_path.read_text(encoding="utf-8"))
+    raw_data = json.loads(config_path.read_text(encoding="utf-8"))
+    data = _ensure_mapping(raw_data, config_path)
+    cdp_url = _validate_required_string(data, "cdp_url", config_path)
+    stitch_url = _validate_required_string(data, "stitch_url", config_path)
     selector_overrides = _validate_selector_overrides(
         data.get("selector_overrides"), config_path
     )
@@ -65,8 +87,8 @@ def load_local_config(path: Path | None = None) -> BridgeConfig:
         data.get("default_timeout_seconds", 90), config_path
     )
     return BridgeConfig(
-        cdp_url=data["cdp_url"],
-        stitch_url=data["stitch_url"],
+        cdp_url=cdp_url,
+        stitch_url=stitch_url,
         chrome_executable=data.get("chrome_executable", ""),
         chrome_profile_dir=data.get("chrome_profile_dir", ""),
         default_timeout_seconds=timeout_seconds,

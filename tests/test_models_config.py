@@ -93,6 +93,53 @@ def test_load_local_config_rejects_non_positive_timeout(tmp_path):
     assert str(config_file) in str(exc.value)
 
 
+def test_load_local_config_rejects_bool_timeout(tmp_path):
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        json.dumps(
+            {
+                "cdp_url": "http://127.0.0.1:9222",
+                "stitch_url": "https://stitch.withgoogle.com/",
+                "default_timeout_seconds": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError) as exc:
+        load_local_config(config_file)
+
+    assert str(config_file) in str(exc.value)
+
+
+def test_load_local_config_rejects_non_mapping_root(tmp_path):
+    config_file = tmp_path / "config.json"
+    config_file.write_text(json.dumps(["not a mapping"]), encoding="utf-8")
+
+    with pytest.raises(ValueError) as exc:
+        load_local_config(config_file)
+
+    assert str(config_file) in str(exc.value)
+
+
+def test_load_local_config_rejects_missing_required_field(tmp_path):
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        json.dumps(
+            {
+                "cdp_url": "http://127.0.0.1:9222",
+                "selector_overrides": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError) as exc:
+        load_local_config(config_file)
+
+    assert str(config_file) in str(exc.value)
+
+
 def test_new_task_id_generates_unique_values():
     seen = {new_task_id() for _ in range(100)}
     assert len(seen) == 100
