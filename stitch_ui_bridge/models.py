@@ -1,11 +1,43 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass as _dataclass, field, fields
+import inspect
 import json
 from time import time
 
 
-@dataclass
+def _apply_slots(cls: type) -> type:
+    field_names = tuple(f.name for f in fields(cls))
+    for name in field_names:
+        if name in cls.__dict__:
+            delattr(cls, name)
+    cls.__slots__ = (*field_names, "__weakref__")
+    return cls
+
+
+_DATACLASS_SUPPORTS_SLOTS = "slots" in inspect.signature(_dataclass).parameters
+
+
+if _DATACLASS_SUPPORTS_SLOTS:
+    def dataclass(_cls=None, *, slots: bool = False, **kwargs):
+        if _cls is None:
+            return lambda cls: _dataclass(cls, slots=slots, **kwargs)
+        return _dataclass(_cls, slots=slots, **kwargs)
+
+else:
+    def dataclass(_cls=None, *, slots: bool = False, **kwargs):
+        def wrap(cls: type) -> type:
+            decorated = _dataclass(cls, **kwargs)
+            if slots:
+                _apply_slots(decorated)
+            return decorated
+
+        if _cls is None:
+            return wrap
+        return wrap(_cls)
+
+
+@dataclass(slots=True)
 class BridgeConfig:
     cdp_url: str
     stitch_url: str
@@ -16,7 +48,7 @@ class BridgeConfig:
     selector_overrides: dict[str, list[str]] = field(default_factory=dict)
 
 
-@dataclass
+@dataclass(slots=True)
 class BridgeResult:
     ok: bool
     task_id: str
