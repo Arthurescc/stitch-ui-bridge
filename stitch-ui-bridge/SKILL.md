@@ -1,6 +1,6 @@
 ---
 name: stitch-ui-bridge
-description: Use when Codex needs to turn natural-language frontend UI design requests into Stitch-generated code through a local browser bridge, especially from Codex, Claude Code, Cursor, or similar CLI or desktop clients.
+description: Use when an agent needs to turn natural-language frontend UI design requests into Stitch-generated code through a local browser bridge, especially from Codex, OpenClaw, Claude Code, Cursor, Hermes Agent, or similar CLI or desktop clients.
 ---
 
 # Stitch UI Bridge
