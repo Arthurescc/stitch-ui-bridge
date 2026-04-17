@@ -10,7 +10,9 @@
 
 ## What It Is
 
-`stitch-ui-bridge` is a local browser bridge plus Codex skill for turning frontend UI design requests into Stitch-generated export code.
+`stitch-ui-bridge` is a local browser bridge plus portable `SKILL.md`-based agent skill for turning frontend UI design requests into Stitch-generated export code.
+
+It is designed to work across Codex, OpenClaw, Claude Code, Cursor, Hermes Agent, and similar clients that can read or adapt skill-style Markdown instructions.
 
 It is built for workflows like:
 
@@ -36,10 +38,16 @@ Most Stitch automation attempts fail for one of three reasons:
 ## What You Get
 
 - A `stitch-ui` CLI for local browser automation through an existing Chrome session.
-- A Codex skill that tells clients how to shape prompts and consume the returned export.
+- A reusable agent skill that tells clients how to shape prompts and consume the returned export.
 - Stage metadata such as `crafting`, `imagining`, `building-design-system`, and `ready-to-export`.
 - Optional model selection for `Thinking with 3.1 Pro` when the signed-in Stitch session has access.
 - A privacy boundary that keeps cookies, tokens, profile paths, and local account details out of the public repo.
+
+## Compatibility
+
+- Works well in: Codex, OpenClaw, Claude Code, Cursor, Hermes Agent
+- Usually portable to: other agents that support custom skills or workflow Markdown
+- Best fit: Stitch-backed UI generation, design-to-code loops, local browser automation, raw export handoff
 
 ## Key Capabilities
 
@@ -115,6 +123,13 @@ If you use `CODEX_HOME`, install the skill under:
 $CODEX_HOME/skills/stitch-ui-bridge
 ```
 
+Claude Code example:
+
+```bash
+git clone https://github.com/Arthurescc/stitch-ui-bridge \
+  "${HOME}/.claude/skills/stitch-ui-bridge"
+```
+
 Then:
 
 ```bash
@@ -179,6 +194,16 @@ The public repo is designed to stay privacy-safe:
 - Claude Code and Cursor users who want a browser-mediated UI generation loop
 - frontend prototyping workflows that want raw exports, not framework lock-in
 - teams that care about privacy and local-session reuse
+
+## FAQ
+
+### Is this only for Codex?
+
+No. The CLI is local and tool-agnostic, and the skill packaging is meant to be reused across multiple agent clients.
+
+### Do I have to expose my browser profile or cookies?
+
+No. The repo is designed so private browser state stays local.
 
 ## Chinese Documentation
 

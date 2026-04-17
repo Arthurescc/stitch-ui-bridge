@@ -10,7 +10,9 @@
 
 ## 它是什么
 
-`stitch-ui-bridge` 是一个本地浏览器桥接工具加 Codex skill，用来把前端 UI 设计需求转成 Stitch 的真实导出代码。
+`stitch-ui-bridge` 是一个本地浏览器桥接工具，加上一个可移植的 `SKILL.md` 型 agent skill，用来把前端 UI 设计需求转成 Stitch 的真实导出代码。
+
+它并不只给 Codex 用，也适合 OpenClaw、Claude Code、Cursor、Hermes Agent，以及其他支持 skill 式 Markdown 指令的客户端。
 
 它适合这类场景：
 
@@ -36,10 +38,16 @@
 ## 你会得到什么
 
 - 一个可以直接调用的 `stitch-ui` CLI
-- 一个告诉 Codex 如何调用这条链路的 skill
+- 一个告诉不同智能体如何调用这条链路的 skill
 - `crafting`、`imagining`、`building-design-system`、`ready-to-export` 等阶段元信息
 - 当账号可用时，可显式选择 `Thinking with 3.1 Pro`
 - 不把 cookie、token、浏览器 profile 路径带进公开仓库
+
+## 兼容性
+
+- 直接适配较好的工具：Codex、OpenClaw、Claude Code、Cursor、Hermes Agent
+- 一般也容易迁移到：支持自定义 skills 或 workflow Markdown 的其他智能体工具
+- 最适合的任务：Stitch 驱动的 UI 生成、design-to-code 链路、本地浏览器自动化、原始导出回传
 
 ## 核心能力
 
@@ -103,6 +111,13 @@ git clone https://github.com/Arthurescc/stitch-ui-bridge \
 $CODEX_HOME/skills/stitch-ui-bridge
 ```
 
+Claude Code 安装示例：
+
+```bash
+git clone https://github.com/Arthurescc/stitch-ui-bridge \
+  "${HOME}/.claude/skills/stitch-ui-bridge"
+```
+
 然后执行：
 
 ```bash
@@ -145,6 +160,16 @@ py -3.13 C:\Users\Administrator\.codex\skills\.system\skill-creator\scripts\quic
 - 想让 Claude Code / Cursor 直接驱动 Stitch 的用户
 - 想先拿到原始 UI 导出，再做框架适配的前端流程
 - 对隐私和本地会话复用有要求的团队
+
+## FAQ
+
+### 这是只给 Codex 用的吗？
+
+不是。CLI 本身是本地工具，skill 也采用可复用的 `SKILL.md` 结构，目标就是让多个智能体客户端都能接上这条链路。
+
+### 需要暴露浏览器 profile 或 cookie 吗？
+
+不需要。这个仓库专门把私有浏览器状态隔离在本地。
 
 ## 更多 Skill
 
